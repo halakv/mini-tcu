@@ -32,6 +32,10 @@ scripts/flash-sd.sh /dev/sdX        # MTCU_OUTPUT picks which build's sdcard.img
   `ssh-keygen -R 192.168.7.2`.
 - Login: `ssh -i ~/.ssh/beaglebone root@192.168.7.2`. Serial console: J1, 115200 8N1
   (root, no password).
+- **Bench-only:** the serial console gives a root shell with no password, on purpose, so the
+  board stays reachable when a driver under test breaks networking. Ssh stays key-only. Before
+  this image (or anything derived from it) leaves the bench, set `BR2_TARGET_GENERIC_ROOT_PASSWD`
+  (a hash, not plain text) or disable the console getty (`BR2_TARGET_GENERIC_GETTY`).
 - Boot without an Ethernet cable takes ~9 s longer (udhcpc tries 3 times, then backgrounds).
 
 ### What the first boot showed

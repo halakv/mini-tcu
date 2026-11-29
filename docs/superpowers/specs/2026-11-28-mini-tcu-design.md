@@ -32,7 +32,10 @@ gateway polish against driver/kernel learning, learning wins.
 - Wireless of any kind (no BLE, no Wi-Fi). The BBB has neither, and the owner
   has no radio hardware. A USB Wi-Fi dongle may be added at the very end, with
   its stock driver, purely for convenience.
-- Production hardening, OTA updates, security hardening, secure boot.
+- Production hardening, OTA updates, security hardening, secure boot. In particular
+  the serial console logs in as root with no password (bench convenience; ssh stays
+  key-only) — set a root password hash or disable the console getty before any image
+  leaves the bench.
 - Real vehicle installation, real DBC coverage, ISO-TP/UDS diagnostics.
 - Portability to other boards (allowed later, not designed for now).
 - Upstreaming the drivers.
