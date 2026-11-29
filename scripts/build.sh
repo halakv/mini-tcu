@@ -7,7 +7,12 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT_REL="${MTCU_OUTPUT:-output}"
+OUT_REL="${MTCU_OUTPUT-output}"
+case "/$OUT_REL/" in
+    //*|*/../*|*/./*)
+        echo "error: invalid MTCU_OUTPUT='$OUT_REL': must be a non-empty relative path inside the repo (no leading /, no '.' or '..' components)." >&2
+        exit 1 ;;
+esac
 OUT="$ROOT/$OUT_REL"
 
 br_make() {
@@ -58,9 +63,9 @@ if [ -n "$recorded" ] && [ "$recorded" != "$ENV_NAME" ]; then
     exit 1
 fi
 mkdir -p "$OUT"
-echo "$ENV_NAME" > "$OUT/.build-env"
 
 if [ "$ENV_NAME" = host ]; then
+    echo host > "$OUT/.build-env"
     run_make "$@"
     exit
 fi
@@ -75,6 +80,7 @@ fi
 tty_flag=()
 [ -t 0 ] && [ -t 1 ] && tty_flag=(-t)
 mkdir -p "$ROOT/dl" "$ROOT/.ccache"
+echo docker > "$OUT/.build-env"
 # The repo is mounted at the same absolute path so BR2_EXTERNAL and .ccache
 # paths are identical on host and in the container.
 exec docker run --rm "${tty_flag[@]}" -u "$(id -u):$(id -g)" \
