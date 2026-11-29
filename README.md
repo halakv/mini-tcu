@@ -1,37 +1,53 @@
-# Mini-TCU: CAN → BLE → Cloud gateway (BeagleBone Black)
+# Mini-TCU: CAN + SPI sensor → Cloud gateway (BeagleBone Black)
 
-A small, portfolio-grade vehicle-to-cloud stack running on a BeagleBone Black.
+A from-scratch vehicle-to-cloud telemetry gateway on a BeagleBone Black, built
+to learn Linux kernel drivers. The board runs a self-built Buildroot image; the
+CAN controller and the SPI sensor are driven by drivers written in this project.
+
+Full design: [docs/superpowers/specs/2026-11-28-mini-tcu-design.md](docs/superpowers/specs/2026-11-28-mini-tcu-design.md)
 
 ## Architecture
 
 ```
- CAN bus ──► SN65HVD230 ──► BBB DCAN0/1 (SocketCAN)
-                                  │
-                                  ▼
-                           mini-tcu daemon ──► Protobuf ──► MQTT / gRPC ──► cloud endpoint
-                                  │
-                                  ▼
-                 BLE host (BTstack / BlueZ) ──UART H4──► Telink MCU (HCI controller)
+                 ┌─ CAN 500k ─► SN65HVD230 ─► DCAN1 ─[c_can → mtcu_dcan]─► can0 ───────┐
+ STM32 Nucleo ───┤                                                                       ├─► mtcu-gw ─► Protobuf ─► MQTT (Ethernet) ─► cloud receiver
+  F446RE         └─ SPI + DRDY ─────────────► SPI0 ──[mtcu_accel (IIO)]──► iio:device0 ──┘
 ```
 
-## Components
+The Nucleo plays both roles: a CAN node sending synthetic vehicle signals, and
+a SPI "accelerometer" with a register map defined in this repo.
 
-| Dir        | Purpose |
-|------------|---------|
-| `can/`     | SocketCAN reader on DCAN0/1; frame decoding. Test with `can-utils` (`cangen`, `canplayer`, `candump`) or an STM32F446RE bxCAN node as a second peer. |
-| `ble/`     | BLE host on the BBB (BTstack or BlueZ) talking to a Telink MCU over UART H4 (host/controller split). |
-| `proto/`   | Protobuf schemas for telemetry messages. |
-| `uplink/`  | MQTT or gRPC client publishing encoded telemetry. |
-| `cloud/`   | Minimal cloud/backend endpoint that receives and stores telemetry. |
-| `scripts/` | Board setup (device tree overlays for DCAN, UART), vcan helpers, flashing. |
-| `docs/`    | Design notes, wiring, bring-up log. |
+## Phases
+
+1. **Bring-up**: Buildroot image, U-Boot, kernel, device-tree overlays (DCAN1, SPI0)
+2. **CAN path** on the stock `c_can` driver
+3. **Uplink**: Protobuf over MQTT to a receiver on the laptop
+4. **Own CAN driver** `mtcu_dcan` replaces `c_can`, same tests pass
+5. **Nucleo SPI sensor** firmware
+6. **Own IIO driver** `mtcu_accel`, samples reach the cloud
+7. Extras (optional)
+
+## Layout
+
+| Dir | Purpose |
+|---|---|
+| `br2-external/` | Buildroot external tree: defconfig, board files, DT overlays, packages |
+| `drivers/mtcu_dcan/` | Own D_CAN network driver (out-of-tree module) |
+| `drivers/mtcu_accel/` | Own SPI IIO sensor driver (out-of-tree module) |
+| `gateway/` | `mtcu-gw` daemon (C): CAN + IIO input, decode, publish |
+| `proto/` | `telemetry.proto` + nanopb options |
+| `cloud/` | Mosquitto (Docker) + `receiver.py` → SQLite |
+| `firmware/nucleo/` | F446RE firmware: CAN sender + SPI sensor |
+| `include/` | Shared headers: CAN signal table, sensor register map |
+| `scripts/` | SD flashing, module deploy, vcan setup, test runners |
+| `docs/` | Design, wiring, bring-up log |
 
 ## Hardware
 
-- BeagleBone Black
-- 3.3 V CAN transceiver (SN65HVD230 breakout) on DCAN0 and/or DCAN1
-- Telink BLE MCU flashed as an HCI controller (UART H4)
-- Optional: STM32F446RE Nucleo as a second CAN node
+- BeagleBone Black (no Wi-Fi/BLE; uplink over Ethernet)
+- STM32 NUCLEO-F446RE
+- 2× SN65HVD230 3.3 V CAN transceiver breakouts, 120 Ω termination at each end
+- USB-serial cable for the BBB debug UART, jumper wires
 
 ## Quick local test (no hardware)
 
