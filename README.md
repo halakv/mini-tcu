@@ -49,6 +49,27 @@ a SPI "accelerometer" with a register map defined in this repo.
 - 2× SN65HVD230 3.3 V CAN transceiver breakouts, 120 Ω termination at each end
 - USB-serial cable for the BBB debug UART, jumper wires
 
+## Build
+
+```bash
+scripts/build.sh                  # host build (Buildroot host prerequisites needed)
+scripts/build.sh --docker         # same build in the pinned container (docker/Dockerfile)
+scripts/build.sh [--docker] linux # any make target; a defconfig name configures
+```
+
+- `MTCU_OUTPUT` (default `output`) selects the Buildroot output directory under the
+  repo, e.g. `MTCU_OUTPUT=output-docker scripts/build.sh --docker`.
+- **One environment per output dir.** `<output>/.build-env` records `host` or
+  `docker`; `build.sh` refuses to build in the other one, because host tools built
+  in one environment break in the other. Use a different `MTCU_OUTPUT` or delete the
+  directory. An output dir that predates the marker is treated as `host`.
+- The image is `mtcu-build:<hash of docker/Dockerfile>` and is built on first use
+  (base `debian:bookworm-20250203`, apt from the normal Debian mirrors). The repo is
+  mounted at the same absolute path and the build runs as your uid/gid.
+- ccache is enabled (`BR2_CCACHE`, cache in `.ccache/`, shared by host and container).
+  On an existing tree, re-run `scripts/build.sh mtcu_bbb_defconfig`; it takes effect
+  for packages rebuilt afterwards, not for ones already built.
+
 ## Quick local test (no hardware)
 
 ```bash

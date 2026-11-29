@@ -6,3 +6,6 @@ __pycache__/
 *.local.env
 output/
 dl/
+.ccache/
+output-*/
+output-*.log
