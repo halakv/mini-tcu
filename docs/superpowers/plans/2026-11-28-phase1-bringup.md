@@ -253,6 +253,56 @@ git commit -m "SD image layout and removable-only flash script"
 
 ---
 
+### Task 5b: Docker build environment and ccache
+
+Added at the owner's request (2026-11-28): a pinned, reproducible build host, plus ccache so clean rebuilds are fast.
+
+**Files:**
+- Create: `docker/Dockerfile`
+- Modify: `scripts/build.sh`
+- Modify: `br2-external/configs/mtcu_bbb_defconfig` (ccache)
+- Modify: `.gitignore` (add `.ccache/`, `output-*/`)
+- Modify: `README.md` (Build section)
+
+**Interfaces:**
+- Consumes: `scripts/build.sh [make-target...]` from Task 2 — unchanged behaviour without `--docker`.
+- Produces: `scripts/build.sh --docker [make-target...]` — same targets, run inside image `mtcu-build:<first 12 hex of sha256 of docker/Dockerfile>`, built automatically if missing.
+- Produces: env var `MTCU_OUTPUT` (default `output`) selects the Buildroot output directory, relative to the repo root.
+- Produces: `<output>/.build-env` containing `host` or `docker`; `build.sh` refuses (exit 1, message naming both environments and the fix: use another `MTCU_OUTPUT` or delete the directory) when the requested environment differs from the recorded one. Mixing host-built and container-built host tools in one output dir breaks builds.
+
+- [ ] **Step 1: Write `docker/Dockerfile`**
+
+`FROM debian:bookworm-20250203` (same base Buildroot's own CI image uses in `buildroot/support/docker/Dockerfile`). Install the Buildroot host package list from that file (build-essential, bc, bzip2, cpio, file, git, rsync, unzip, wget, python3, perl, libncurses-dev, ccache, locales, etc.), generate `en_US.UTF-8`. Build args `UID`/`GID` create user `builder` with matching ids so files in the mounted repo stay owned by the owner. No repo content is copied into the image.
+
+- [ ] **Step 2: Extend `build.sh`**
+
+`--docker` as the first argument: build the image if `docker image inspect` fails (`--build-arg UID=$(id -u) --build-arg GID=$(id -g)`), then `docker run --rm -t -u "$(id -u):$(id -g)" -v "$ROOT:$ROOT" -w "$ROOT"` and run the same make invocation inside. The repo is mounted at the same absolute path, so `$(BR2_EXTERNAL_MTCU_PATH)` and `.ccache` paths are identical on host and in the container. Write/check `<output>/.build-env` before running make.
+
+- [ ] **Step 3: Enable ccache**
+
+Defconfig: `BR2_CCACHE=y`, `BR2_CCACHE_DIR="$(BR2_EXTERNAL_MTCU_PATH)/../.ccache"`.
+
+- [ ] **Step 4: Verify environment guard**
+
+Run: `scripts/build.sh --docker mtcu_bbb_defconfig; echo "exit=$?"` (existing `output/` was built on the host)
+Expected: refusal message; `exit=1`; nothing run.
+
+- [ ] **Step 5: Verify a container build**
+
+Run (background, long): `MTCU_OUTPUT=output-docker scripts/build.sh --docker mtcu_bbb_defconfig && MTCU_OUTPUT=output-docker scripts/build.sh --docker linux`
+Expected: succeeds; `output-docker/images/am335x-boneblack-mtcu.dtb` exists; `cat output-docker/.build-env` → `docker`; `find .ccache -type f | head -1` prints a file; `stat -c %U output-docker/images/zImage` → the owner's username.
+
+- [ ] **Step 6: Document and commit**
+
+README "Build" section: host build (`scripts/build.sh`), container build (`scripts/build.sh --docker`), `MTCU_OUTPUT`, and the one-environment-per-output-dir rule.
+
+```bash
+git add docker/Dockerfile scripts/build.sh br2-external/configs/mtcu_bbb_defconfig .gitignore README.md
+git commit -m "Add Docker build environment and ccache"
+```
+
+---
+
 ### Task 6: First boot on the board and phase-1 sign-off
 
 **Files:**
