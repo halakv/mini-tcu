@@ -10,6 +10,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=lib/output-dir.sh
 . "$ROOT/scripts/lib/output-dir.sh"
 
+# A fresh clone has an empty buildroot/ submodule; fetch it on the host side.
+if [ "${MTCU_IN_DOCKER:-}" != 1 ] && [ ! -f "$ROOT/buildroot/Makefile" ]; then
+    echo "buildroot/ submodule missing; running git submodule update --init" >&2
+    git -C "$ROOT" submodule update --init buildroot
+fi
+
 br_make() {
     make -C "$ROOT/buildroot" \
         O="$OUT" \
