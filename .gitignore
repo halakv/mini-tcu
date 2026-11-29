@@ -2,3 +2,10 @@ build/
 *.o
 __pycache__/
 .venv/
+.superpowers/
+*.local.env
+output/
+dl/
+.ccache/
+output-*/
+output-*.log
