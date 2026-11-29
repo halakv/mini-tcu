@@ -7,13 +7,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT_REL="${MTCU_OUTPUT-output}"
-case "/$OUT_REL/" in
-    //*|*/../*|*/./*)
-        echo "error: invalid MTCU_OUTPUT='$OUT_REL': must be a non-empty relative path inside the repo (no leading /, no '.' or '..' components)." >&2
-        exit 1 ;;
-esac
-OUT="$ROOT/$OUT_REL"
+# shellcheck source=lib/output-dir.sh
+. "$ROOT/scripts/lib/output-dir.sh"
 
 br_make() {
     make -C "$ROOT/buildroot" \

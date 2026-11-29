@@ -6,6 +6,18 @@ case "$1" in
 			case "$mod" in ''|'#'*) continue ;; esac
 			modprobe "$mod" || echo "S30mtcu-modules: failed to load $mod"
 		done < /etc/modules-load.mtcu
+		# g_ether binds asynchronously; S40network/S80dnsmasq need usb0.
+		# wait up to ~5 s for it (0.1 s steps; falls back to 1 s sleeps)
+		i=0
+		while [ ! -e /sys/class/net/usb0 ] && [ $i -lt 50 ]; do
+			sleep 0.1 2>/dev/null || sleep 1
+			i=$((i + 1))
+		done
+		if [ -e /sys/class/net/usb0 ]; then
+			echo "S30mtcu-modules: usb0 OK"
+		else
+			echo "S30mtcu-modules: FAIL usb0 did not appear"
+		fi
 		;;
 	stop) ;;
 	restart) "$0" start ;;

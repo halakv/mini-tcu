@@ -9,7 +9,7 @@ FAILS=0
 
 # Run a command on the board. A failed ssh just yields non-zero + empty output.
 board() {
-    ssh -n -q -i "$KEY" -o ConnectTimeout=5 -o BatchMode=yes "$HOST" "$1" 2>/dev/null
+    ssh -n -q -i "$KEY" -o ConnectTimeout=5 -o BatchMode=yes -o StrictHostKeyChecking=accept-new "$HOST" "$1" 2>/dev/null
 }
 
 pass() { echo "PASS $1"; }
@@ -23,7 +23,7 @@ check() {
     out=$(board "$cmd")
     rc=$?
     if [ "$rc" -eq 255 ]; then
-        echo "FAIL $name: ssh failed (after reflashing? try: ssh-keygen -R 192.168.7.2)"
+        echo "FAIL $name: ssh failed (if the host key changed after reflashing: ssh-keygen -R 192.168.7.2)"
         FAILS=$((FAILS + 1))
         return
     elif [ "$rc" -ne 0 ]; then

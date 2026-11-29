@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Write output/images/sdcard.img to a removable whole disk. Refuses anything else.
+# Write $MTCU_OUTPUT/images/sdcard.img (default output/) to a removable whole disk. Refuses anything else.
 # Usage: scripts/flash-sd.sh /dev/sdX
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IMG="$ROOT/output/images/sdcard.img"
+# shellcheck source=lib/output-dir.sh
+. "$ROOT/scripts/lib/output-dir.sh"
+IMG="$OUT/images/sdcard.img"
 
 die() { echo "flash-sd: $*" >&2; exit 1; }
 
@@ -41,6 +43,7 @@ check_device
 sudo -v || die "sudo authentication failed"
 
 echo "About to ERASE and overwrite:" >&2
+echo "Image: $IMG (modified $(date -r "$IMG" '+%F %T'))" >&2
 lsblk -o NAME,SIZE,MODEL,TRAN,RM "$DEV" >&2
 read -r -p "Type the device name ($DEV) to confirm: " REPLY
 [ "$REPLY" = "$DEV" ] || die "confirmation did not match; nothing written"
