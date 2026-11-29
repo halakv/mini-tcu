@@ -1,0 +1,14 @@
+#!/bin/sh
+# Load MTCU kernel modules (one per line in /etc/modules-load.mtcu)
+case "$1" in
+	start)
+		while read -r mod; do
+			case "$mod" in ''|'#'*) continue ;; esac
+			modprobe "$mod" || echo "S30mtcu-modules: failed to load $mod"
+		done < /etc/modules-load.mtcu
+		;;
+	stop) ;;
+	restart) "$0" start ;;
+	*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac
+exit 0

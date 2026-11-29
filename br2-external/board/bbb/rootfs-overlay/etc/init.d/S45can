@@ -1,0 +1,25 @@
+#!/bin/sh
+# Bring a CAN interface up at 500 kbit/s. Usage: S45can start|stop|restart
+# IFACE may be overridden from the environment (default can0).
+# Full path: BusyBox ip cannot set CAN options, iproute2's can.
+IP=/sbin/ip
+IFACE=${IFACE:-can0}
+BITRATE=500000
+
+case "$1" in
+	start)
+		$IP link set "$IFACE" type can bitrate $BITRATE restart-ms 100 &&
+			$IP link set "$IFACE" up
+		;;
+	stop)
+		$IP link set "$IFACE" down
+		;;
+	restart)
+		"$0" stop
+		"$0" start
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"
+		exit 1
+		;;
+esac
